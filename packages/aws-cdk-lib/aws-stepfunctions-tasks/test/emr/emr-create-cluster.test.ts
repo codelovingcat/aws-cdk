@@ -2332,3 +2332,21 @@ test('EBS root volume IOPS and throughput can be set with an unresolved release 
     },
   });
 });
+
+test('fails for an unsupported EMR release even when root volume IOPS comes from JsonPath', () => {
+  expect(() => new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    name: 'Cluster',
+    releaseLabel: 'emr-6.14.0',
+    ebsRootVolumeIops: sfn.JsonPath.numberAt('$.iops'),
+  })).toThrow('ebsRootVolumeThroughput and ebsRootVolumeIops are only supported in EMR release version 6.15.0 and above but got emr-6.14.0.');
+});
+
+test('fails for out-of-range root volume throughput even when the release label comes from JsonPath', () => {
+  expect(() => new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    name: 'Cluster',
+    releaseLabel: sfn.JsonPath.stringAt('$.releaseLabel'),
+    ebsRootVolumeThroughput: 124,
+  })).toThrow('ebsRootVolumeThroughput must be between 125 and 1000 MiB/s, but got 124 MiB/s.');
+});
