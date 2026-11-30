@@ -47,11 +47,11 @@ const step = new EmrCreateCluster(stack, 'EmrCreateCluster', {
     ec2SubnetId: vpc.publicSubnets[0].subnetId,
   },
   name: 'Cluster',
-  releaseLabel,
+  releaseLabel: sfn.JsonPath.stringAt('$.releaseLabel'),
   integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-  ebsRootVolumeIops,
-  ebsRootVolumeSize: Size.gibibytes(ebsRootVolumeSize),
-  ebsRootVolumeThroughput,
+  ebsRootVolumeIops: sfn.JsonPath.numberAt('$.ebsRootVolumeIops'),
+  ebsRootVolumeSize: Size.gibibytes(sfn.JsonPath.numberAt('$.ebsRootVolumeSize')),
+  ebsRootVolumeThroughput: sfn.JsonPath.numberAt('$.ebsRootVolumeThroughput'),
   managedScalingPolicy: {
     computeLimits: {
       unitType,
@@ -85,6 +85,7 @@ const integTest = new IntegTest(app, 'emr-create-cluster-ebs-integ', {
 
 const start = integTest.assertions.awsApiCall('StepFunctions', 'startExecution', {
   stateMachineArn: sm.stateMachineArn,
+  input: JSON.stringify({ releaseLabel, ebsRootVolumeIops, ebsRootVolumeSize, ebsRootVolumeThroughput }),
 });
 
 const describeExecution = integTest.assertions.awsApiCall('StepFunctions', 'describeExecution', {

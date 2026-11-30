@@ -2286,3 +2286,67 @@ describe('EMR Instance Fleet Priority Feature', () => {
     expect(() => stack.resolve(task.toStateJson())).toThrow(/PRIORITIZED requires at least one instance type config to have a priority value set/);
   });
 });
+
+test('EBS root volume settings can be set dynamically through JsonPath', () => {
+  // WHEN
+  const task = new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    clusterRole,
+    name: 'Cluster',
+    serviceRole,
+    autoScalingRole,
+    ebsRootVolumeSize: cdk.Size.gibibytes(sfn.JsonPath.numberAt('$.size')),
+    ebsRootVolumeIops: sfn.JsonPath.numberAt('$.iops'),
+    ebsRootVolumeThroughput: sfn.JsonPath.numberAt('$.throughput'),
+  });
+
+  // THEN
+  expect(stack.resolve(task.toStateJson())).toMatchObject({
+    Parameters: {
+      'EbsRootVolumeSize.$': '$.size',
+      'EbsRootVolumeIops.$': '$.iops',
+      'EbsRootVolumeThroughput.$': '$.throughput',
+    },
+  });
+});
+
+test('EBS root volume IOPS and throughput can be set with an unresolved release label', () => {
+  // WHEN
+  const task = new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    clusterRole,
+    name: 'Cluster',
+    serviceRole,
+    autoScalingRole,
+    releaseLabel: sfn.JsonPath.stringAt('$.releaseLabel'),
+    ebsRootVolumeIops: 4567,
+    ebsRootVolumeThroughput: 222,
+  });
+
+  // THEN
+  expect(stack.resolve(task.toStateJson())).toMatchObject({
+    Parameters: {
+      'ReleaseLabel.$': '$.releaseLabel',
+      'EbsRootVolumeIops': 4567,
+      'EbsRootVolumeThroughput': 222,
+    },
+  });
+});
+
+test('fails for an unsupported EMR release even when root volume IOPS comes from JsonPath', () => {
+  expect(() => new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    name: 'Cluster',
+    releaseLabel: 'emr-6.14.0',
+    ebsRootVolumeIops: sfn.JsonPath.numberAt('$.iops'),
+  })).toThrow('ebsRootVolumeThroughput and ebsRootVolumeIops are only supported in EMR release version 6.15.0 and above but got emr-6.14.0.');
+});
+
+test('fails for out-of-range root volume throughput even when the release label comes from JsonPath', () => {
+  expect(() => new EmrCreateCluster(stack, 'Task', {
+    instances: {},
+    name: 'Cluster',
+    releaseLabel: sfn.JsonPath.stringAt('$.releaseLabel'),
+    ebsRootVolumeThroughput: 124,
+  })).toThrow('ebsRootVolumeThroughput must be between 125 and 1000 MiB/s, but got 124 MiB/s.');
+});
